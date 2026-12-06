@@ -7,8 +7,12 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.os.SystemClock
-import android.provider.ContactsContract
-import android.provider.MediaStore
+import android.provider.ContactsContract.RawContacts as Raw
+import android.provider.ContactsContract.Data as ContactData
+import android.provider.ContactsContract.Contacts as ContactTable
+import android.provider.ContactsContract.CommonDataKinds.Phone as PhoneData
+import android.provider.ContactsContract.CommonDataKinds.StructuredName as NameData
+import android.provider.MediaStore.Audio.Media as AudioMedia
 import android.view.View
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.espresso.Espresso.onView
@@ -115,25 +119,20 @@ class PromoRecordingTest {
             instrumentation.uiAutomation.grantRuntimePermission(pkg, permission)
         }
         val resolver = app.contentResolver
-        val raw = ContactsContract.RawContacts
-        val data = ContactsContract.Data
-        val contactTable = ContactsContract.Contacts
-        val phone = ContactsContract.CommonDataKinds.Phone
-        val name = ContactsContract.CommonDataKinds.StructuredName
         // Fresh disposable AVD only. Fail instead of touching any pre-existing contacts.
-        resolver.query(raw.CONTENT_URI, arrayOf(raw._ID), null, null, null)!!.use { check(it.count == 0) }
+        resolver.query(Raw.CONTENT_URI, arrayOf(Raw._ID), null, null, null)!!.use { check(it.count == 0) }
         f.names.forEachIndexed { index, displayName ->
-            val id = ContentUris.parseId(requireNotNull(resolver.insert(raw.CONTENT_URI, ContentValues().apply {
-                putNull(raw.ACCOUNT_NAME); putNull(raw.ACCOUNT_TYPE)
+            val id = ContentUris.parseId(requireNotNull(resolver.insert(Raw.CONTENT_URI, ContentValues().apply {
+                putNull(Raw.ACCOUNT_NAME); putNull(Raw.ACCOUNT_TYPE)
             })))
-            resolver.insert(data.CONTENT_URI, ContentValues().apply {
-                put(data.RAW_CONTACT_ID, id); put(data.MIMETYPE, name.CONTENT_ITEM_TYPE)
-                put(name.DISPLAY_NAME, displayName)
+            resolver.insert(ContactData.CONTENT_URI, ContentValues().apply {
+                put(ContactData.RAW_CONTACT_ID, id); put(ContactData.MIMETYPE, NameData.CONTENT_ITEM_TYPE)
+                put(NameData.DISPLAY_NAME, displayName)
             })
-            resolver.insert(data.CONTENT_URI, ContentValues().apply {
-                put(data.RAW_CONTACT_ID, id); put(data.MIMETYPE, phone.CONTENT_ITEM_TYPE)
-                put(phone.NUMBER, "+1202555%04d".format(java.util.Locale.US, 100 + index))
-                put(phone.TYPE, phone.TYPE_MOBILE)
+            resolver.insert(ContactData.CONTENT_URI, ContentValues().apply {
+                put(ContactData.RAW_CONTACT_ID, id); put(ContactData.MIMETYPE, PhoneData.CONTENT_ITEM_TYPE)
+                put(PhoneData.NUMBER, "+1202555%04d".format(java.util.Locale.US, 100 + index))
+                put(PhoneData.TYPE, PhoneData.TYPE_MOBILE)
             })
         }
         val repo = app.provideContactsRepository()
@@ -150,13 +149,12 @@ class PromoRecordingTest {
             repo.loadAccountLabels()
             check(f.groups.all { title -> repo.labelsFlow.value.any { it.groupName == title && it.contacts.size == 4 } })
         }
-        val media = MediaStore.Audio.Media
-        val toneUri = requireNotNull(resolver.insert(media.EXTERNAL_CONTENT_URI, ContentValues().apply {
-            put(media.DISPLAY_NAME, "${f.tone}.wav"); put(media.TITLE, f.tone); put(media.MIME_TYPE, "audio/wav")
-            put(media.RELATIVE_PATH, "Ringtones/Promo"); put(media.IS_RINGTONE, 1); put(media.IS_PENDING, 1)
+        val toneUri = requireNotNull(resolver.insert(AudioMedia.EXTERNAL_CONTENT_URI, ContentValues().apply {
+            put(AudioMedia.DISPLAY_NAME, "${f.tone}.wav"); put(AudioMedia.TITLE, f.tone); put(AudioMedia.MIME_TYPE, "audio/wav")
+            put(AudioMedia.RELATIVE_PATH, "Ringtones/Promo"); put(AudioMedia.IS_RINGTONE, 1); put(AudioMedia.IS_PENDING, 1)
         }))
         resolver.openOutputStream(toneUri)!!.use { it.write(pcmTestWav(523.25)) }
-        check(resolver.update(toneUri, ContentValues().apply { put(media.IS_PENDING, 0) }, null, null) == 1)
+        check(resolver.update(toneUri, ContentValues().apply { put(AudioMedia.IS_PENDING, 0) }, null, null) == 1)
         File(app.filesDir, "promo-fixtures.txt").writeText("$locale: ${f.names.size} actual provider contacts; ${f.groups.joinToString()} (4 members each)")
         launchMain().use { scenario ->
             scenario.onActivity { assertEquals(locale.substringBefore('-'), it.resources.configuration.locales[0].language) }
@@ -186,8 +184,8 @@ class PromoRecordingTest {
             val assigned = repo.labelsFlow.value.single { it.groupName == f.groups.first() }
             assertEquals(4, assigned.contacts.size)
             assigned.contacts.forEach { person ->
-                resolver.query(ContentUris.withAppendedId(contactTable.CONTENT_URI, person.id),
-                    arrayOf(contactTable.CUSTOM_RINGTONE), null, null, null)!!.use {
+                resolver.query(ContentUris.withAppendedId(ContactTable.CONTENT_URI, person.id),
+                    arrayOf(ContactTable.CUSTOM_RINGTONE), null, null, null)!!.use {
                     check(it.moveToFirst() && !it.getString(0).isNullOrBlank()) { "Actual contact ringtone not persisted: ${person.name}" }
                 }
             }

@@ -1,0 +1,66 @@
+name: Promo video recording
+
+on:
+  push:
+    branches:
+      - promo-video-automation
+    paths:
+      - '.github/workflows/promo-recording.yml'
+      - 'promo/**'
+      - 'app/src/androidTest/java/com/milen/grounpringtonesetter/ui/PromoRecordingTest.kt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        locale: [es-ES]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM and check video tools
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          ffmpeg -version | head -n 1
+      - name: Build isolated promo test and app
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -PpromoRecording=true --stacktrace
+      - name: Record real app on clean Android emulator
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          force-avd-creation: true
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save -camera-back none
+          script: bash promo/record.sh ${{ matrix.locale }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: promo-diagnostics-${{ matrix.locale }}
+          path: promo/diagnostics/
+          if-no-files-found: ignore
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: promo-video-${{ matrix.locale }}
+          path: promo/videos/*.mp4
+          if-no-files-found: error
+          retention-days: 7

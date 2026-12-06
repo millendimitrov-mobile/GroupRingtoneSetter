@@ -30,7 +30,11 @@ android {
         versionCode = 876
         versionName = "8.7.6"
 
-        testInstrumentationRunner = "com.milen.grounpringtonesetter.testing.RegressionTestRunner"
+        testInstrumentationRunner = if (providers.gradleProperty("promoRecording").orNull == "true") {
+            "com.milen.grounpringtonesetter.ui.PromoRecordingRunner"
+        } else {
+            "com.milen.grounpringtonesetter.testing.RegressionTestRunner"
+        }
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
         vectorDrawables { useSupportLibrary = true }
     }

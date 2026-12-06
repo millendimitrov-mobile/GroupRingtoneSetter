@@ -72,21 +72,21 @@ class PromoRecordingTest {
             "Carlos López", "Diego Romero", "Elena Sánchez", "Lucía Martín",
             "Carmen García", "Javier García", "María García", "Pablo Fernández",
             "Alejandro Ruiz", "Isabel Moreno", "Jorge Torres", "Laura Jiménez",
-            "Alba Navarro", "Ana Molina", "Sofía Díaz", "Hugo Castro"), "Brisa del mar")
+            "Alba Navarro", "Ana Molina", "Sofía Díaz", "Hugo Castro"), "Amanecer")
         "it-IT" -> Fixture(listOf("Amici", "Famiglia", "Lavoro"), "Viaggi", listOf(
             "Giulia Romano", "Marco Bianchi", "Sofia Ferrari", "Matteo Marino",
             "Maria Rossi", "Luca Rossi", "Elena Rossi", "Andrea Rossi",
             "Alessandro Conti", "Francesca Ricci", "Giorgio Costa", "Laura Gallo",
-            "Ada Moretti", "Alice Bruno", "Chiara Greco", "Paolo Lombardi"), "Sole d'estate")
+            "Ada Moretti", "Alice Bruno", "Chiara Greco", "Paolo Lombardi"), "Alba")
         "pl-PL" -> Fixture(listOf("Przyjaciele", "Rodzina", "Praca"), "Podróże", listOf(
             "Zofia Wiśniewska", "Michał Wójcik", "Katarzyna Kamińska", "Tomasz Lewandowski",
             "Anna Kowalska", "Piotr Kowalski", "Maria Kowalska", "Jan Kowalski",
             "Magdalena Zielińska", "Adam Szymański", "Jacek Woźniak", "Laura Mazur",
-            "Agata Dąbrowska", "Alicja Nowak", "Ola Krawczyk", "Paweł Król"), "Letni poranek")
+            "Agata Dąbrowska", "Alicja Nowak", "Ola Krawczyk", "Paweł Król"), "Aksamitny poranek")
         else -> error("Unsupported promo locale: $locale")
     }
 
-    private fun pause(ms: Long = 2400) = SystemClock.sleep(ms)
+    private fun pause(ms: Long = 3200) = SystemClock.sleep(ms)
     private fun awaitFile(name: String) {
         val deadline = SystemClock.uptimeMillis() + 45000
         while (!File(app.filesDir, name).exists() && SystemClock.uptimeMillis() < deadline) pause(200)
@@ -162,7 +162,7 @@ class PromoRecordingTest {
             pause(1000)
             marker("promo-ready")
             awaitFile("promo-record")
-            pause(3500)
+            pause(5000)
 
             // Demonstrate the real system picker and persisted group ringtone first.
             groupButton(f.groups.first(), R.id.crb_choose_ringtone, R.id.btnMain)
@@ -175,7 +175,7 @@ class PromoRecordingTest {
                 check(UiScrollable(UiSelector().scrollable(true)).scrollIntoView(UiSelector().textContains(f.tone)))
             }
             requireNotNull(device.findObject(selector)).click()
-            pause(3500)
+            pause(5000)
             requireNotNull(device.findObject(By.res("android", "button1"))).click()
             check(device.wait(Until.hasObject(By.text(app.getString(R.string.everything_set))), 15000))
             pause()
@@ -197,7 +197,7 @@ class PromoRecordingTest {
             pause(700)
             onView(allOf(withId(R.id.editTextInput), isDescendantOfA(withId(R.id.civNameInput))))
                 .perform(replaceText(f.newGroup), closeSoftKeyboard())
-            pause(1800)
+            pause(3000)
             clickRoundedButton(R.id.crbDone)
             pause(2500)
             showGroup(f.newGroup)
@@ -214,14 +214,14 @@ class PromoRecordingTest {
                 }
                 waitText(person)
                 onView(allOf(withId(R.id.checkbox), hasSibling(withText(person)))).perform(click())
-                pause(1600)
+                pause(2200)
             }
             clickRoundedButton(R.id.crbDone)
             pause(3500)
             showGroup(f.newGroup)
             val added = repo.labelsFlow.value.single { it.groupName == f.newGroup }
             assertEquals(f.names.subList(12, 14).toSet(), added.contacts.map { it.name }.toSet())
-            pause(4000)
+            pause(6000)
             marker("promo-done")
             awaitFile("promo-stop")
         }

@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        locale: [es-ES]
+        locale: [es-ES, it-IT, pl-PL]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

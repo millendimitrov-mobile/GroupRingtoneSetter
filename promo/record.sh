@@ -25,8 +25,8 @@ cleanup() {
   if [[ -n "$test_pid" ]]; then kill "$test_pid" 2>/dev/null; fi
 }
 trap cleanup EXIT
-adb shell wm size 1080x1920
-adb shell wm density 420
+adb shell wm size 720x1280
+adb shell wm density 280
 adb shell settings put system show_touches 1
 adb shell settings put system font_scale 1.0
 adb shell cmd uimode night no
@@ -60,11 +60,14 @@ await_marker() {
 await_marker promo-ready 90
 adb shell run-as "$pkg" cat files/promo-fixtures.txt | tee "$diag/fixtures-$short.txt"
 adb exec-out screencap -p > "$diag/initial-$short.png"
-adb shell screenrecord --size 1080x1920 --bit-rate 12000000 --time-limit 150 "$remote" > "$diag/screenrecord-$short.txt" 2>&1 &
+adb shell screenrecord --size 720x1280 --bit-rate 8000000 --time-limit 180 --verbose "$remote" > "$diag/screenrecord-$short.txt" 2>&1 &
 record_pid=$!
 sleep 2
 adb shell run-as "$pkg" touch files/promo-record
-await_marker promo-done 130
+await_marker promo-done 155
+# Keep the verified final group visible while the recorder is still active.
+kill -0 "$record_pid"
+sleep 4
 adb exec-out screencap -p > "$diag/completed-$short.png"
 adb shell 'pkill -INT screenrecord'
 wait "$record_pid" || true
@@ -74,7 +77,12 @@ wait "$test_pid"
 test_pid=
 cat "$diag/instrumentation-$short.txt"
 grep -Eq 'OK \(1 test\)' "$diag/instrumentation-$short.txt"
-adb pull "$remote" "$out/group_ringtone_setter_$short.mp4"
+adb pull "$remote" "$diag/raw-$short.mp4"
+# Real screen capture only. Add a five-second still of the verified final UI.
+# Normalize variable-frame-rate capture to 30 fps (repeated frames, not synthetic motion).
+# Explicit video-only mapping removes audio and Android screenrecord metadata tracks.
+ffmpeg -y -v error -i "$diag/raw-$short.mp4" -loop 1 -framerate 30 -t 5 -i "$diag/completed-$short.png" -filter_complex '[0:v]fps=30,setsar=1,format=yuv420p[a];[1:v]scale=720:1280,fps=30,setsar=1,format=yuv420p[b];[a][b]concat=n=2:v=1:a=0[v]' -map '[v]' -an -sn -dn -c:v libx264 -preset fast -crf 18 -movflags +faststart "$out/group_ringtone_setter_$short.mp4"
+test -z "$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "$out/group_ringtone_setter_$short.mp4")"
 ffprobe -v error -show_format -show_streams "$out/group_ringtone_setter_$short.mp4" > "$diag/video-$short.txt"
 ffmpeg -v error -i "$out/group_ringtone_setter_$short.mp4" -f null -
-ffmpeg -y -v error -i "$out/group_ringtone_setter_$short.mp4" -vf 'fps=1/5,scale=216:-1,tile=4x5' -frames:v 1 "$diag/contact-sheet-$short.jpg"
+ffmpeg -y -v error -i "$out/group_ringtone_setter_$short.mp4" -vf 'fps=1/5,scale=216:-1,tile=4x6' -frames:v 1 "$diag/contact-sheet-$short.jpg"
